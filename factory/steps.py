@@ -945,6 +945,43 @@ def ensure_labels(slug, cls):
     return list(want)
 
 
+APPROVAL = {
+    "auto": "approved **by the auto gate**, not by a person: the deterministic spec check, the intent panel and "
+            "the rigor panel all passed (gate mode `auto`)",
+    "human": "approved **by a person** at the spec gate",
+}
+
+
+def pr_body(fx, idea):
+    """The PR description. It leads with what was ASKED, verbatim — the text both intent panels judged
+    the spec and the change against — so a reviewer judges the same thing, then says who approved
+    the spec. The idea is data: it sits in a fence longer than any backtick run inside it."""
+    run = max((len(m) for m in re.findall(r"`+", idea)), default=0)
+    fence = "`" * max(3, run + 1)
+    origin = fx.get("origin") or "human"
+    asked_by = "a person" if origin == "human" else f"the `{origin.split(':', 1)[-1]}` research agent"
+    approval = APPROVAL.get(fx.get("spec_approval") or "human", f"approval: `{fx.get('spec_approval')}`")
+    lines = [
+        "Opened by the Fabro factory (Stage 0, shadow mode — **a human merges or closes this; the factory never merges**).",
+        "",
+        f"## What was asked (by {asked_by}, verbatim)",
+        "",
+        "This is the request both intent panels judged the spec and the change against. Review the change against it.",
+        "",
+        f"{fence}markdown", idea.rstrip("\n"), fence,
+        "",
+        "## How it got here",
+        "",
+        f"- Spec: `{spec_dir(fx)}/spec.md` — {approval}; `verify.sh` locked as blob `{fx.get('verify_blob', '?')[:12]}`",
+        f"- Fabro run: `{fx.get('run_id')}`" + (f" · request `{fx['request'][:16]}`" if fx.get("request") else ""),
+        f"- Risk class: **{fx['class']}** (computed by `factory/classify.sh`)",
+    ]
+    if fx.get("issue"):
+        lines.append(f"- Refs #{fx['issue']}")
+    lines += ["", "The factory's verdict is posted as a comment once CI and review-hub report."]
+    return "\n".join(lines)
+
+
 def st_open_pr(fx):
     slug, branch = fx["repo"], fx["branch"]
     if branch in ("main", "master") or not branch.startswith("factory/"):
@@ -961,11 +998,7 @@ def st_open_pr(fx):
     prs = gh("GET", f"/repos/{slug}/pulls?state=open&head={owner}:{branch}")
     title_line = next((l for l in open(f"{spec_dir(fx)}/spec.md") if l.startswith("# ")), f"# {fx['spec']}")
     title = "factory: " + re.sub(r"^#\s*(Spec:\s*)?", "", title_line).strip()
-    body = (f"Opened by the Fabro factory (Stage 0, shadow mode — **a human merges or closes this; the factory never merges**).\n\n"
-            f"- Spec: `{spec_dir(fx)}/spec.md` (approved at the human gate; `verify.sh` locked as blob `{fx.get('verify_blob','?')[:12]}`)\n"
-            f"- Fabro run: `{fx.get('run_id')}`\n- Risk class: **{fx['class']}** (computed by `factory/classify.sh`)\n"
-            + (f"- Refs #{fx['issue']}\n" if fx.get("issue") else "")
-            + "\nThe factory's verdict is posted as a comment once CI and review-hub report.")
+    body = pr_body(fx, idea_text())
     if prs:
         pr = prs[0]
         log(f"PR #{pr['number']} already open; pushed new head {head[:10]}")
