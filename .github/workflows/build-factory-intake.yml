@@ -5,7 +5,8 @@ name: build-factory-intake
 # Deployment in mtgibbs/pi-cluster (clusters/pi-k3s/fabro/intake/). Multi-arch so it runs on the arm64 Pis.
 #
 # The image carries the whole factory/ tree (workflow, steps.py, targets), so a change to the
-# factory itself only reaches intake-submitted runs once VERSION is bumped.
+# factory itself only reaches intake-submitted runs once VERSION is bumped. Each release is tagged
+# intake-v<VERSION>; pi-cluster checks its pinned contract against the tag it has deployed.
 #
 # The package inherits this public repo's visibility via the source label below (the cluster pulls
 # anonymously). Deployed by pi-cluster (clusters/pi-k3s/fabro/intake/), which Flux image automation rolls.
@@ -13,11 +14,10 @@ on:
   push:
     branches: [main]
     paths:
-      - 'factory/**'
-      - '.github/workflows/build-factory-intake.yml'
+      - 'factory/intake/VERSION'   # a release is a VERSION bump; nothing else rebuilds
 
 permissions:
-  contents: read
+  contents: write    # the release tag
   packages: write
 
 jobs:
@@ -33,6 +33,13 @@ jobs:
           bash factory/test/classify.test.sh
       - id: ver
         run: echo "v=$(cat factory/intake/VERSION)" >> "$GITHUB_OUTPUT"
+      - name: refuse to re-release a version
+        # Versions are immutable: pi-cluster fetches the contract a deployed version shipped with
+        # from the tag intake-v<VERSION>, and Flux never re-pulls a tag it already runs.
+        run: |
+          if git ls-remote --exit-code --tags origin "refs/tags/intake-v${{ steps.ver.outputs.v }}" >/dev/null; then
+            echo "intake-v${{ steps.ver.outputs.v }} is already released — bump factory/intake/VERSION"; exit 1
+          fi
       - uses: docker/setup-qemu-action@v3
       - uses: docker/setup-buildx-action@v3
       - uses: docker/login-action@v3
@@ -48,3 +55,7 @@ jobs:
           push: true
           tags: ghcr.io/mtgibbs/fabro-factory/intake:${{ steps.ver.outputs.v }}
           labels: org.opencontainers.image.source=https://github.com/mtgibbs/fabro-factory
+      - name: tag the release
+        run: |
+          git tag "intake-v${{ steps.ver.outputs.v }}" "$GITHUB_SHA"
+          git push origin "intake-v${{ steps.ver.outputs.v }}"
