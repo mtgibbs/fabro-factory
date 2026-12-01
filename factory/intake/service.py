@@ -119,6 +119,10 @@ class Intake:
             live = self.s.q("SELECT state, run_id FROM requests WHERE key=? AND target=? AND state IN ('parked','submitted')",
                             req["dedupe_key"], tgt["name"])
             if live:
+                if live[0]["state"] == "parked":   # a re-send re-checks admission: a slot may have freed
+                    self.pump()                     # (a closed PR is not an event the intake hears about)
+                    live = self.s.q("SELECT state, run_id FROM requests WHERE key=? AND target=? "
+                                    "AND state IN ('parked','submitted')", req["dedupe_key"], tgt["name"])
                 return 200, {"state": "duplicate", "of": live[0]}
             last = self.s.q("SELECT * FROM requests WHERE key=? AND target=? AND state='done' ORDER BY id DESC LIMIT 1",
                             req["dedupe_key"], tgt["name"])

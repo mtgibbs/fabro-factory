@@ -230,6 +230,22 @@ threading.Thread(target=srv.serve_forever, daemon=True).start()
 base = f"http://127.0.0.1:{srv.server_address[1]}"
 
 
+# A re-send of a parked request re-checks admission: closing a PR is not an event the intake hears.
+f, it = fresh()
+f.open_prs = 2
+code, body = it.receive(req())
+check("over max_open with 2 open PRs the request is parked", code == 202 and body["state"] == "parked", (code, body))
+code, body = it.receive(req())
+check("re-sent while still blocked: duplicate, still parked, nothing submitted",
+      code == 200 and body["of"]["state"] == "parked" and not f.submitted, (code, body))
+f.open_prs = 1
+code, body = it.receive(req())
+check("re-sent after a PR closed: the parked request is submitted",
+      code == 200 and body["state"] == "duplicate" and body["of"]["state"] == "submitted" and len(f.submitted) == 1, (code, body))
+code, body = it.receive(req())
+check("re-sent while running: duplicate, nothing extra submitted", body["of"]["state"] == "submitted" and len(f.submitted) == 1, (code, body))
+
+
 def post(path, body, auth=None):
     r = urllib.request.Request(base + path, method="POST", data=json.dumps(body).encode(),
                                headers={"Content-Type": "application/json", **({"Authorization": auth} if auth else {})})
