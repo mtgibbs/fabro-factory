@@ -636,5 +636,21 @@ for name, bad in [("prose verdict", "My verdict is **pass**."), ("markdown verdi
 o, why = PV('earlier draft: {"factory_verdict": "raise", "id": "old"}\nfinal:\n' + _ok)
 check("the LAST object wins, not an earlier one", o and o["id"] == "abc123def456" and o["factory_verdict"] == "pass", o)
 
+# pr_body — what a reviewer reads first: the request verbatim, then who approved the spec.
+_fx = {"spec": "s", "run_id": "R1", "class": "B", "verify_blob": "0123456789abcdef", "origin": "human",
+       "spec_approval": "auto", "request": "ab" * 32}
+_idea = "# Role split step 1\n\nGive every tool a role.\n"
+_b = steps.pr_body(_fx, _idea)
+check("PR body carries the request verbatim", "# Role split step 1\n\nGive every tool a role." in _b, _b)
+check("auto approval is never called a human gate", "by the auto gate" in _b and "human gate" not in _b, _b)
+check("human approval says a person approved",
+      "by a person" in steps.pr_body({**_fx, "spec_approval": "human"}, _idea))
+_tricky = "````\n## injected heading\n````"
+_bt = steps.pr_body(_fx, _tricky)
+check("a request with backticks cannot close its fence", "`````markdown" in _bt and _bt.count("`````") == 2, _bt)
+check("an agent request names the agent", "the `ops-investigator` research agent"
+      in steps.pr_body({**_fx, "origin": "agent:ops-investigator"}, _idea))
+check("the request comes before the run details", _b.index("Give every tool a role") < _b.index("Fabro run"))
+
 print(f"{passed} passed, {failed} failed")
 sys.exit(1 if failed else 0)
