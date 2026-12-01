@@ -342,5 +342,17 @@ check("setup records the gate mode, origin, request and stage from inputs",
       all(f"{k}='{{{{ inputs.{v} }}}}'" in g for k, v in (("FACTORY_GATE_MODE", "gate_mode"), ("FACTORY_ORIGIN", "origin"),
                                                          ("FACTORY_REQUEST", "request"), ("FACTORY_TARGET_STAGE", "target_stage"))))
 
+# Rule 1: the factory is never its own target (it would edit what judges it).
+_self = HERE / "targets" / "zz-self-target-test.toml"
+try:
+    _self.write_text('repo = "mtgibbs/fabro-factory"\nworkflow = "mcp"\nstage = 0\n')
+    try:
+        submit.load_target("zz-self-target-test")
+        check("the factory refuses itself as a target", False, "load_target accepted mtgibbs/fabro-factory")
+    except submit.SubmitError as e:
+        check("the factory refuses itself as a target", "never its own target" in str(e), str(e))
+finally:
+    _self.unlink(missing_ok=True)
+
 print(f"\n{passed} passed, {failed} failed")
 sys.exit(1 if failed else 0)

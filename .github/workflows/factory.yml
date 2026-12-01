@@ -1,11 +1,12 @@
 name: factory
 
-# Every software-factory test on every pull request (docs/adr/010-factory-extraction.md). Until this
-# existed the factory's tests ran only in the image build, after a merge. Also checks pi-cluster's side
-# of the factory contract: the vendored copy, the n8n factory nodes, Fabro's models and environments.
-# No path filter, so the `factory` status is always reported.
+# Every factory test on every pull request and push to main. pi-cluster checks its own side of the
+# contract (its vendored copy, n8n nodes, Fabro config) in its own CI; see factory/README.md
+# "External contracts". No path filter, so the `factory` status is always reported.
 on:
   pull_request:
+  push:
+    branches: [main]
 
 permissions:
   contents: read
@@ -29,7 +30,3 @@ jobs:
         run: python3 factory/test/intake.test.py
       - name: classifier
         run: bash factory/test/classify.test.sh
-      - name: pi-cluster side of the contract
-        run: bash scripts/check-factory-contract.sh
-      - name: n8n factory nodes against the vendored contract
-        run: node clusters/pi-k3s/n8n/workflows/test/factory-intake.test.js

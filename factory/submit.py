@@ -57,8 +57,8 @@ def load_target(name):
             raise SubmitError(f"target {name}: missing key {k!r}")
     if not re.fullmatch(r"[A-Za-z0-9-]+/[A-Za-z0-9._-]+", t["repo"]):
         raise SubmitError(f"target {name}: bad repo {t['repo']!r}")
-    if t["repo"] == "mtgibbs/pi-cluster":
-        raise SubmitError("pi-cluster is never a factory target while the factory lives in it (rule 1)")
+    if t["repo"] == "mtgibbs/fabro-factory":
+        raise SubmitError("the factory is never its own target: it would edit what judges it (rule 1)")
     if not (isinstance(t["stage"], int) and 0 <= t["stage"] <= 3):
         raise SubmitError(f"target {name}: stage must be 0..3")
     t["name"] = name
