@@ -235,6 +235,13 @@ workflow needs) and `golden/*.json` (an input to each n8n factory node and the e
 must build; `--check` proves the intake accepts every envelope). pi-cluster vendors a pinned copy and
 checks its n8n nodes, Fabro models and environments against it (`scripts/check-factory-contract.sh`).
 
+**Releases are immutable and tagged.** A release is a bump of `intake/VERSION`; the build refuses a
+version that is already tagged, publishes `ghcr.io/mtgibbs/fabro-factory/intake:<VERSION>` and tags the
+commit `intake-v<VERSION>`. pi-cluster auto-deploys new versions and checks that its pinned contract is
+**compatible** with the contract at the deployed version's tag (same request schema, every target it
+routes still accepted, every model and environment configured). A breaking contract change therefore
+shows up in pi-cluster's CI, which then needs a PR that updates its pinned copy.
+
 **What it reads from review-hub** (on GitHub, per target repo), in `steps.py`:
 - the required check runs: `build`, `lint`, `test`, `typecheck`, `review-hub` (`REQUIRED_CHECKS`);
 - per-validator check runs posted by the GitHub App with slug `empty-gibbs` (`REVIEW_HUB_APP`);
